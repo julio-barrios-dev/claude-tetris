@@ -86,6 +86,10 @@ Después abre `http://localhost:8000` en el navegador.
 | `Espacio` | Hard drop (caída instantánea)     |
 | `P`       | Pausar / reanudar                 |
 
+### Tema claro / oscuro
+
+El juego inicia en modo oscuro. El switch **Modo claro** junto al título (operable con `Tab` + `Espacio`/`Enter`) cambia el tema de toda la página y del canvas. La elección se guarda en `localStorage`.
+
 ---
 
 ## Cómo funciona
