@@ -39,6 +39,20 @@ const overlay = document.getElementById('overlay');
 const overlayTitle = document.getElementById('overlay-title');
 const overlayScore = document.getElementById('overlay-score');
 const restartBtn = document.getElementById('restart-btn');
+const pauseMenu = document.getElementById('pause-menu');
+const resumeBtn = document.getElementById('resume-btn');
+const menuRestartBtn = document.getElementById('menu-restart-btn');
+const menuControlsBtn = document.getElementById('menu-controls-btn');
+const menuControls = document.getElementById('menu-controls');
+const startLevelSelect = document.getElementById('start-level');
+
+// Nivel inicial elegido en el menú de pausa (se aplica en la próxima partida)
+function loadStartLevel() {
+  let n = 1;
+  try { n = parseInt(localStorage.getItem('startLevel'), 10); } catch (e) { /* ignorar */ }
+  return n >= 1 && n <= 10 ? n : 1;
+}
+let preferredStartLevel = loadStartLevel();
 
 const themeToggle = document.getElementById('theme-toggle');
 const themeColors = { grid: '#22222e', highlight: 'rgba(255,255,255,0.12)' };
@@ -57,7 +71,7 @@ function applyTheme(theme, persist) {
   if (current) { draw(); drawNext(); }
 }
 
-let board, current, next, score, lines, level, paused, gameOver, lastTime, dropAccum, dropInterval, animId;
+let board, current, next, score, lines, level, startLevel, paused, gameOver, lastTime, dropAccum, dropInterval, animId;
 
 function createBoard() {
   return Array.from({ length: ROWS }, () => new Array(COLS).fill(0));
@@ -123,7 +137,8 @@ function clearLines() {
   if (cleared) {
     lines += cleared;
     score += (LINE_SCORES[cleared] || 0) * level;
-    level = Math.floor(lines / 10) + 1;
+    // nunca bajar del nivel con el que empezó la partida
+    level = Math.max(startLevel, Math.floor(lines / 10) + 1);
     dropInterval = Math.max(100, 1000 - (level - 1) * 90);
     updateHUD();
   }
@@ -240,20 +255,45 @@ function endGame() {
   cancelAnimationFrame(animId);
   overlayTitle.textContent = 'GAME OVER';
   overlayScore.textContent = `Puntuación: ${score.toLocaleString()}`;
+  showPauseMenu(false);
   overlay.classList.remove('hidden');
+}
+
+// El overlay es compartido: en pausa se muestra el menú, en game over el botón Reiniciar
+function showPauseMenu(show) {
+  pauseMenu.hidden = !show;
+  restartBtn.hidden = show;
+  if (!show) setControlsExpanded(false);
+}
+
+function setControlsExpanded(expanded) {
+  menuControls.hidden = !expanded;
+  menuControlsBtn.setAttribute('aria-expanded', String(expanded));
+}
+
+// Quitar el foco de los botones del overlay para que Espacio/Enter no los reactive
+function releaseOverlayFocus() {
+  const el = document.activeElement;
+  if (el && el !== document.body && overlay.contains(el)) el.blur();
 }
 
 function togglePause() {
   if (gameOver) return;
   paused = !paused;
   if (!paused) {
+    overlay.classList.add('hidden');
+    showPauseMenu(false);
+    releaseOverlayFocus();
     lastTime = performance.now();
     loop(lastTime);
   } else {
     cancelAnimationFrame(animId);
     overlayTitle.textContent = 'PAUSA';
     overlayScore.textContent = '';
+    startLevelSelect.value = String(preferredStartLevel);
+    showPauseMenu(true);
     overlay.classList.remove('hidden');
+    resumeBtn.focus();
   }
 }
 
@@ -279,16 +319,19 @@ function init() {
   board = createBoard();
   score = 0;
   lines = 0;
-  level = 1;
+  startLevel = preferredStartLevel;
+  level = startLevel;
   paused = false;
   gameOver = false;
-  dropInterval = 1000;
+  dropInterval = Math.max(100, 1000 - (level - 1) * 90);
   dropAccum = 0;
   lastTime = performance.now();
   next = randomPiece();
   spawn();
   updateHUD();
   overlay.classList.add('hidden');
+  showPauseMenu(false);
+  releaseOverlayFocus();
   cancelAnimationFrame(animId);
   animId = requestAnimationFrame(loop);
 }
@@ -296,8 +339,16 @@ function init() {
 document.addEventListener('keydown', e => {
   // dejar que el switch de tema use Espacio/Enter sin afectar el juego
   if (e.target === themeToggle && (e.code === 'Space' || e.code === 'Enter')) return;
-  if (e.code === 'KeyP') { togglePause(); return; }
-  if (paused || gameOver) return;
+  // no interceptar atajos del navegador (Ctrl+P / Cmd+P imprimir, etc.)
+  const modified = e.ctrlKey || e.metaKey || e.altKey;
+  if ((e.code === 'KeyP' || e.code === 'Escape') && !modified) {
+    e.preventDefault();
+    if (!e.repeat) togglePause();
+    return;
+  }
+  // con el menú abierto o en game over el teclado solo navega el overlay, nunca mueve la pieza
+  if (paused) { navigateMenu(e); return; }
+  if (gameOver) return;
   switch (e.code) {
     case 'ArrowLeft':
       if (!collide(current.shape, current.x - 1, current.y)) current.x--;
@@ -320,7 +371,32 @@ document.addEventListener('keydown', e => {
   updateHUD();
 });
 
+// Flechas ↑/↓ recorren los controles visibles del menú de pausa (en el selector cambian el nivel)
+function navigateMenu(e) {
+  if (e.code !== 'ArrowUp' && e.code !== 'ArrowDown') return;
+  if (e.target === startLevelSelect) return;
+  const items = [...pauseMenu.querySelectorAll('button, select')]
+    .filter(el => !el.closest('[hidden]'));
+  if (!items.length) return;
+  e.preventDefault();
+  const i = items.indexOf(document.activeElement);
+  const step = e.code === 'ArrowDown' ? 1 : -1;
+  const nextIndex = i < 0 ? 0 : (i + step + items.length) % items.length;
+  items[nextIndex].focus();
+}
+
 restartBtn.addEventListener('click', init);
+resumeBtn.addEventListener('click', () => { if (paused) togglePause(); });
+menuRestartBtn.addEventListener('click', init);
+menuControlsBtn.addEventListener('click', () => {
+  setControlsExpanded(menuControls.hidden);
+});
+startLevelSelect.addEventListener('change', () => {
+  const n = parseInt(startLevelSelect.value, 10);
+  if (!(n >= 1 && n <= 10)) return;
+  preferredStartLevel = n;
+  try { localStorage.setItem('startLevel', String(n)); } catch (e) { /* ignorar */ }
+});
 
 themeToggle.addEventListener('click', () => {
   const isLight = document.documentElement.getAttribute('data-theme') === 'light';
