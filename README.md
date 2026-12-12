@@ -17,6 +17,8 @@ Implementación del clásico **Tetris** en JavaScript vanilla, usando HTML5 Canv
     - [Opción 1: abrir el archivo directamente](#opción-1-abrir-el-archivo-directamente)
     - [Opción 2: servidor local (recomendado)](#opción-2-servidor-local-recomendado)
   - [Controles](#controles)
+    - [Tema claro / oscuro](#tema-claro--oscuro)
+    - [Skins](#skins)
   - [Cómo funciona](#cómo-funciona)
     - [1. `index.html`](#1-indexhtml)
     - [2. `style.css`](#2-stylecss)
@@ -42,6 +44,7 @@ Es una versión jugable del Tetris clásico con todas las mecánicas que esperar
 - **Sistema de puntuación** clásico de Tetris (100 / 300 / 500 / 800 multiplicado por nivel).
 - **Niveles** que aumentan cada 10 líneas y aceleran la caída.
 - **Pausa** y **Game Over** con opción de reinicio.
+- **Skins** para el canvas: Retro, Neón, Pastel y Pixel art.
 
 ---
 
@@ -90,6 +93,19 @@ Después abre `http://localhost:8000` en el navegador.
 
 El juego inicia en modo oscuro. El switch **Modo claro** junto al título (operable con `Tab` + `Espacio`/`Enter`) cambia el tema de toda la página y del canvas. La elección se guarda en `localStorage`.
 
+### Skins
+
+El selector **Skin** junto al título cambia el aspecto del tablero y de la vista previa sin recargar la página:
+
+| Skin      | Aspecto                                                               |
+| --------- | --------------------------------------------------------------------- |
+| Retro     | Bloques cuadrados de colores planos (estilo original, sigue el tema)  |
+| Neón      | Fondo negro y bloques con brillo (`shadowBlur`) del color de la pieza |
+| Pastel    | Colores suaves y bordes redondeados sobre fondo crema                 |
+| Pixel art | Textura de píxeles de 3 px con biseles claros y oscuros               |
+
+El tema claro/oscuro controla la página y la skin controla el canvas (Neón mantiene el fondo negro en ambos temas). La elección se guarda en `localStorage` (clave `skin`). Mientras el selector tiene el foco, las flechas cambian la opción en lugar de mover la pieza; al elegir una skin (o con `Esc`/`Enter`) el foco vuelve al juego, y `P` sigue pausando.
+
 ---
 
 ## Cómo funciona
@@ -101,6 +117,7 @@ El juego se compone de tres archivos que cooperan:
 Define la estructura visual:
 
 - Un `<canvas id="board">` de **300 × 600** píxeles donde se renderiza el tablero.
+- Una fila de título con el switch de tema y el selector `<select id="skin-select">` de skins.
 - Un panel lateral con `SCORE`, `LINES`, `LEVEL`, vista de la siguiente pieza y la lista de controles.
 - Un overlay para los estados **PAUSA** y **GAME OVER**.
 
@@ -121,6 +138,7 @@ Contiene toda la lógica del juego. A grandes rasgos:
 - **Puntuación**: usa la tabla clásica `[0, 100, 300, 500, 800]` multiplicada por el nivel actual; el hard drop suma 2 puntos por celda recorrida y el soft drop 1 punto por fila.
 - **Nivel y velocidad**: el nivel sube cada 10 líneas; la velocidad de caída se calcula como `max(100, 1000 − (level − 1) × 90)` milisegundos.
 - **Ghost piece** (`ghostY`): proyecta la posición final de la pieza actual hacia abajo y la dibuja con `globalAlpha = 0.2`.
+- **Skins** (`SKINS`): cada skin define `name`, `colors` (paleta por tipo de pieza), `bg`, `grid` y su propia función `drawBlock`. El `drawBlock` general delega en la skin activa; `draw()`/`drawNext()` pintan el fondo y la grilla con sus colores.
 
 ### Flujo del juego
 
@@ -161,8 +179,8 @@ Cuando una pieza recién generada ya colisiona al aparecer (`spawn`), se dispara
 ```
 03-tetris/
 ├── index.html      # Estructura del DOM y canvas
-├── style.css       # Estilos del juego (dark theme)
-├── game.js         # Toda la lógica del Tetris (~300 líneas)
+├── style.css       # Estilos del juego (temas claro/oscuro)
+├── game.js         # Lógica del Tetris y skins del canvas (~470 líneas)
 └── README.md
 ```
 
@@ -177,9 +195,12 @@ Algunos parámetros fáciles de tunear en `game.js`:
 | `COLS`         | Columnas del tablero                     | `10`                  |
 | `ROWS`         | Filas del tablero                        | `20`                  |
 | `BLOCK`        | Tamaño en píxeles de cada celda          | `30`                  |
-| `COLORS`       | Paleta de colores por tipo de pieza      | 7 colores             |
+| `COLORS`       | Paleta de colores de la skin Retro       | 7 colores             |
+| `SKINS`        | Skins del canvas (paleta, fondo, grilla y dibujo de cada bloque) | `retro`, `neon`, `pastel`, `pixel` |
 | `LINE_SCORES`  | Puntos por 1, 2, 3 o 4 líneas eliminadas | `[0,100,300,500,800]` |
 | `dropInterval` | Velocidad inicial de caída en ms         | `1000`                |
+
+> Para añadir una skin, agrega una entrada a `SKINS` con `name`, `colors` (8 posiciones, la 0 en `null`), `bg`, `grid` y `drawBlock(ctx, x, y, color, size, alpha)`; el selector se genera automáticamente.
 
 > Si cambias `COLS`, `ROWS` o `BLOCK`, recuerda ajustar también `width` y `height` del `<canvas id="board">` en `index.html` para que coincida (`COLS × BLOCK` × `ROWS × BLOCK`).
 
