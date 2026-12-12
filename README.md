@@ -42,6 +42,10 @@ Es una versión jugable del Tetris clásico con todas las mecánicas que esperar
 - **Sistema de puntuación** clásico de Tetris (100 / 300 / 500 / 800 multiplicado por nivel).
 - **Niveles** que aumentan cada 10 líneas y aceleran la caída.
 - **Pausa** y **Game Over** con opción de reinicio.
+- **Pantalla de inicio** con la tabla de records y el botón **Jugar** (la partida no arranca hasta pulsarlo).
+- **Tabla de records local** (Top 5 guardado en `localStorage`) con nombre, puntos, líneas, combo máximo y fecha.
+- **Combos**: cuenta las piezas seguidas que limpian al menos una línea; se guarda el mejor combo de la partida.
+- **Estadísticas históricas**: mejor combo y máximo de líneas en una sola partida.
 
 ---
 
@@ -85,6 +89,18 @@ Después abre `http://localhost:8000` en el navegador.
 | `↓`       | Soft drop (bajar más rápido)      |
 | `Espacio` | Hard drop (caída instantánea)     |
 | `P`       | Pausar / reanudar                 |
+| `Enter` / `Espacio` | Empezar la partida (en la pantalla de inicio) |
+| `Enter`   | Guardar el récord (en el campo de nombre) |
+
+Mientras se escribe el nombre del récord, las teclas del juego se ignoran. `Espacio`/`Enter` sobre un botón con foco activan el botón, no una acción del juego.
+
+### Tabla de records
+
+- Se guardan los **5 mejores** puntajes en `localStorage` (clave `highscores`), ordenados de mayor a menor: `[{ name, score, lines, maxCombo, date }]`. Si los datos guardados están corruptos, la tabla se trata como vacía.
+- Al terminar una partida con puntaje mayor que 0 que entra en el Top 5, aparece un campo para el nombre (máx. 12 caracteres, recuerda el último usado) y el botón **Guardar**. Tras guardar se resalta la nueva fila.
+- **Combo**: piezas fijadas seguidas que limpian al menos una línea (vuelve a 0 con una pieza que no limpia ninguna).
+- Las estadísticas históricas (clave `bestStats` = `{ bestCombo, maxLines }`) se actualizan en cada Game Over.
+- La tabla se muestra en la pantalla de inicio y en el overlay de Game Over. El botón **Borrar records** (con confirmación) vacía la tabla y las estadísticas.
 
 ### Tema claro / oscuro
 
@@ -102,7 +118,7 @@ Define la estructura visual:
 
 - Un `<canvas id="board">` de **300 × 600** píxeles donde se renderiza el tablero.
 - Un panel lateral con `SCORE`, `LINES`, `LEVEL`, vista de la siguiente pieza y la lista de controles.
-- Un overlay para los estados **PAUSA** y **GAME OVER**.
+- Un overlay para la **pantalla de inicio** y los estados **PAUSA** y **GAME OVER**, con la tabla de records, el formulario del nombre y los botones **Jugar**, **Reiniciar** y **Borrar records**.
 
 ### 2. `style.css`
 
@@ -121,10 +137,13 @@ Contiene toda la lógica del juego. A grandes rasgos:
 - **Puntuación**: usa la tabla clásica `[0, 100, 300, 500, 800]` multiplicada por el nivel actual; el hard drop suma 2 puntos por celda recorrida y el soft drop 1 punto por fila.
 - **Nivel y velocidad**: el nivel sube cada 10 líneas; la velocidad de caída se calcula como `max(100, 1000 − (level − 1) × 90)` milisegundos.
 - **Ghost piece** (`ghostY`): proyecta la posición final de la pieza actual hacia abajo y la dibuja con `globalAlpha = 0.2`.
+- **Records** (`loadHighscores`, `saveRecord`, `renderRecords`): leen y validan `localStorage`, insertan el récord y pintan la tabla usando `textContent` (el nombre nunca se inserta como HTML).
 
 ### Flujo del juego
 
 ```
+showStartScreen()                   → overlay con records; el loop no corre
+  ↓  Jugar / Enter / Espacio
 init()
   ├─ createBoard()                  → matriz vacía
   ├─ next = randomPiece()
@@ -140,7 +159,7 @@ init()
    keydown → mover / rotar / soft-drop / hard-drop / pausa
 ```
 
-Cuando una pieza recién generada ya colisiona al aparecer (`spawn`), se dispara `endGame()` y se muestra el overlay de **Game Over**.
+Cuando una pieza recién generada ya colisiona al aparecer (`spawn`), se dispara `endGame()`: actualiza las estadísticas históricas y muestra el overlay de **Game Over** con la tabla de records (y el campo de nombre si el puntaje entra en el Top 5).
 
 ---
 
@@ -160,9 +179,9 @@ Cuando una pieza recién generada ya colisiona al aparecer (`spawn`), se dispara
 
 ```
 03-tetris/
-├── index.html      # Estructura del DOM y canvas
-├── style.css       # Estilos del juego (dark theme)
-├── game.js         # Toda la lógica del Tetris (~300 líneas)
+├── index.html      # Estructura del DOM, canvas y overlay (inicio / pausa / game over / records)
+├── style.css       # Estilos del juego (temas oscuro y claro, tabla de records)
+├── game.js         # Toda la lógica del Tetris y la tabla de records (~500 líneas)
 └── README.md
 ```
 

@@ -53,16 +53,38 @@
             <li><kbd>↓</kbd> bajar</li>
             <li><kbd>Space</kbd> caída</li>
             <li><kbd>P</kbd> pausa</li>
+            <li><kbd>Enter</kbd> jugar / guardar</li>
           </ul>
         </div>
       </aside>
     </div>
 
-    <div id="overlay" class="overlay hidden">
+    <div id="overlay" class="overlay" data-mode="start">
       <div class="overlay-box">
-        <p id="overlay-title">GAME OVER</p>
+        <p id="overlay-title">TETRIS</p>
         <p id="overlay-score"></p>
-        <button id="restart-btn">Reiniciar</button>
+        <p id="overlay-info" hidden></p>
+        <p id="record-msg" class="record-msg" hidden></p>
+        <form id="name-form" class="name-form" autocomplete="off" hidden>
+          <label for="name-input" class="label">TU NOMBRE</label>
+          <div class="name-row">
+            <input id="name-input" type="text" maxlength="12" spellcheck="false" placeholder="Anónimo" />
+            <button type="submit" id="save-btn">Guardar</button>
+          </div>
+        </form>
+        <section id="records" class="records">
+          <span class="label">RECORDS</span>
+          <table class="records-table">
+            <thead>
+              <tr><th>#</th><th>Nombre</th><th>Puntos</th><th>Líneas</th><th>Combo</th><th>Fecha</th></tr>
+            </thead>
+            <tbody id="records-body"></tbody>
+          </table>
+          <p id="best-stats" class="best-stats"></p>
+          <button type="button" id="clear-records-btn" class="clear-records-btn">Borrar records</button>
+        </section>
+        <button type="button" id="start-btn">Jugar</button>
+        <button id="restart-btn" hidden>Reiniciar</button>
       </div>
     </div>
   </div>
